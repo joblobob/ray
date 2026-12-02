@@ -11,9 +11,9 @@ constexpr float worldHeightMeters { 4.0f };
 
 enum CellType { Fluid, Air, Solid, Soil, Rock };
 
-constexpr int rockParticleCount = 1500;
-constexpr int coarseSandParticleCount = 1500;
-constexpr int fineSandParticleCount = 1500;
+constexpr int rockParticleCount = 2000;
+constexpr int coarseSandParticleCount = 2000;
+constexpr int fineSandParticleCount = 2000;
 constexpr int grassParticleCount = 1500;
 
 enum class ParticleMaterial { Rock, CoarseSand, FineSand, Grass, Water };
@@ -36,9 +36,9 @@ constexpr ParticleMaterial particleMaterialForId(const int id)
 constexpr float particleDensityRatio(const ParticleMaterial material)
 {
 	switch (material) {
-	case ParticleMaterial::Rock: return 3.50f;
-	case ParticleMaterial::CoarseSand: return 2.66f;
-	case ParticleMaterial::FineSand: return 2.00f;
+	case ParticleMaterial::Rock: return 2.50f;
+	case ParticleMaterial::CoarseSand: return 2.00f;
+	case ParticleMaterial::FineSand: return 1.50f;
 	case ParticleMaterial::Grass: return 0.90f;
 	case ParticleMaterial::Water: return 1.00f;
 	}

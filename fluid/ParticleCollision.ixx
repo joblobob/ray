@@ -20,6 +20,21 @@ constexpr float bottomWall = constants::cellHeight + constants::particleRadius;
 constexpr float topWall    = (constants::fNumY - 1) * constants::cellHeight - constants::particleRadius;
 
 
+export void constrainParticleVelocitiesAtWalls(ParticleStore& particleMap)
+{
+	const auto constrainVelocity = [&](const std::size_t id) {
+		if (particleMap.posX[id] <= LeftWall && particleMap.velX[id] < 0.0f)
+			particleMap.velX[id] = 0.0f;
+		if (particleMap.posX[id] >= RightWall && particleMap.velX[id] > 0.0f)
+			particleMap.velX[id] = 0.0f;
+		if (particleMap.posY[id] <= bottomWall && particleMap.velY[id] < 0.0f)
+			particleMap.velY[id] = 0.0f;
+		if (particleMap.posY[id] >= topWall && particleMap.velY[id] > 0.0f)
+			particleMap.velY[id] = 0.0f;
+	};
+	fluidParallelForEachIndex(particleMap.size(), constrainVelocity);
+}
+
 export void handleParticleCollisions(ParticleStore& particleMap, const Obstacle obstacle)
 {
 	auto particleCollision = [&](const std::size_t id) {

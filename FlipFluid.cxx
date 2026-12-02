@@ -78,6 +78,8 @@ std::vector<ExecutionLog> FlipFluid::simulate(float dt, bool instrument, const i
 		timer.restart();
 	}
 	transferVelocitiesToParticles(particleMap, gridCells);
+	applyBuoyancyAndDrag(particleMap, gridCells, dt);
+	constrainParticleVelocitiesAtWalls(particleMap);
 	if (instrument) {
 		log.push_back(ExecutionLog { "transferVelocitiesFalse", timer.nsecsElapsed() });
 		timer.restart();

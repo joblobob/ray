@@ -22,6 +22,8 @@ import BaseStructures;
 import Constants;
 import FlipFluid;
 import Obstacle;
+import ParticleCollision;
+import ParticleIntegration;
 
 namespace {
 struct Samples {
@@ -58,6 +60,45 @@ void initializeBenchmarkScene(FlipFluid& fluid)
 
 	// A fixed, submerged obstacle gives each run the same interaction workload.
 	setupObstacle(fluid.gridCells, 300.0f, 200.0f, fluid.obstacle, true);
+}
+
+bool validateBuoyancyResponse()
+{
+	ParticleStore particles(constants::maxParticles);
+	for (std::size_t id = 0; id < particles.size(); ++id) {
+		particles.posX[id] = 100.0f;
+		particles.posY[id] = 100.0f;
+	}
+
+	std::vector<Cell> gridCells(constants::fNumCells);
+	for (Cell& cell : gridCells) {
+		cell.v = 0.0f;
+		cell.particleWaterDensity = 1.0f;
+	}
+
+	applyBuoyancyAndDrag(particles, gridCells, constants::dt);
+	const int coarseSandId = constants::rockParticleCount;
+	const int fineSandId = coarseSandId + constants::coarseSandParticleCount;
+	const int grassId = fineSandId + constants::fineSandParticleCount;
+	const int waterId = grassId + constants::grassParticleCount;
+	return particles.velY[0] < 0.0f && particles.velY[coarseSandId] < 0.0f && particles.velY[fineSandId] < 0.0f
+		&& particles.velY[grassId] > 0.0f && particles.velY[waterId] == 0.0f;
+}
+
+bool hasInwardWallVelocity(const ParticleStore& particles)
+{
+	const float leftWall = constants::cellHeight + constants::particleRadius;
+	const float rightWall = (constants::fNumX - 1) * constants::cellHeight - constants::particleRadius;
+	const float bottomWall = constants::cellHeight + constants::particleRadius;
+	const float topWall = (constants::fNumY - 1) * constants::cellHeight - constants::particleRadius;
+	for (std::size_t id = 0; id < particles.size(); ++id) {
+		if ((particles.posX[id] <= leftWall && particles.velX[id] < 0.0f)
+			|| (particles.posX[id] >= rightWall && particles.velX[id] > 0.0f)
+			|| (particles.posY[id] <= bottomWall && particles.velY[id] < 0.0f)
+			|| (particles.posY[id] >= topWall && particles.velY[id] > 0.0f))
+			return true;
+	}
+	return false;
 }
 
 bool readPositiveInt(const QStringList& args, const QString& option, int& value)
@@ -98,6 +139,11 @@ bool readPressureIterationSweep(const QStringList& args, std::vector<int>& itera
 
 int runFluidBenchmark(const QStringList& arguments)
 {
+	if (!validateBuoyancyResponse()) {
+		qCritical() << "Submerged material buoyancy response is incorrect";
+		return 1;
+	}
+
 	int warmupFrames = 30;
 	int measuredFrames = 180;
 	std::vector<int> pressureIterations;
@@ -130,6 +176,10 @@ int runFluidBenchmark(const QStringList& arguments)
 			QElapsedTimer frameTimer;
 			frameTimer.start();
 			const std::vector<ExecutionLog> stages = fluid.simulate(constants::dt, true, pressureCount);
+			if (hasInwardWallVelocity(fluid.particleMap)) {
+				qCritical() << "Particle velocity points into a solid tank wall after simulation";
+				return 1;
+			}
 			samples[{ pressureCount, "simulate_total" }].add(static_cast<double>(frameTimer.nsecsElapsed()));
 			for (const ExecutionLog& stage : stages)
 				samples[{ pressureCount, stage.message }].add(static_cast<double>(stage.nsElapsed));

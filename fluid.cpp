@@ -382,10 +382,10 @@ void fluid::update()
 		m_simtimer.restart();
 
 	setupObstacle(m_impl->f.gridCells,
-	    ((float)m_obstacleItem->x() + ObstacleConstants::radius),
-	    ((float)m_obstacleItem->y() + ObstacleConstants::radius),
-	    m_impl->f.obstacle,
-	    false);
+		((float)m_obstacleItem->x() + ObstacleConstants::radius),
+		((float)m_obstacleItem->y() + ObstacleConstants::radius),
+		m_impl->f.obstacle,
+		false);
 
 	simulate();
 	float simElapsed = refreshStatus ? m_simtimer.nsecsElapsed() * 0.000001f : 0.0f;

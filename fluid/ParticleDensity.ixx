@@ -15,10 +15,12 @@ export void updateParticleDensity(const ParticleStore& particleMap, std::vector<
 	std::for_each(gridCells.begin(), gridCells.end(), [](Cell& c) {
 		c.particleDensity = 0.0f;
 		c.particleMassDensity = 0.0f;
+		c.particleWaterDensity = 0.0f;
 	});
 
 	auto solveParticleDensity = [&](const int id) {
 		const float mass = constants::particleDensityRatioForId(id);
+		const bool isWater = constants::particleMaterialForId(id) == constants::ParticleMaterial::Water;
 		const float x = std::clamp(particleMap.posX[id], constants::cellHeight, (constants::fNumX - 1) * constants::cellHeight);
 		const float y = std::clamp(particleMap.posY[id], constants::cellHeight, (constants::fNumY - 1) * constants::cellHeight);
 
@@ -39,6 +41,8 @@ export void updateParticleDensity(const ParticleStore& particleMap, std::vector<
 			const float weight = sx * sy;
 			cell.particleDensity += weight;
 			cell.particleMassDensity += weight * mass;
+			if (isWater)
+				cell.particleWaterDensity += weight;
 		}
 		if (x1 < constants::fNumX && y0 < constants::fNumY)
 		{
@@ -46,6 +50,8 @@ export void updateParticleDensity(const ParticleStore& particleMap, std::vector<
 			const float weight = tx * sy;
 			cell.particleDensity += weight;
 			cell.particleMassDensity += weight * mass;
+			if (isWater)
+				cell.particleWaterDensity += weight;
 		}
 		if (x1 < constants::fNumX && y1 < constants::fNumY)
 		{
@@ -53,6 +59,8 @@ export void updateParticleDensity(const ParticleStore& particleMap, std::vector<
 			const float weight = tx * ty;
 			cell.particleDensity += weight;
 			cell.particleMassDensity += weight * mass;
+			if (isWater)
+				cell.particleWaterDensity += weight;
 		}
 		if (x0 < constants::fNumX && y1 < constants::fNumY)
 		{
@@ -60,6 +68,8 @@ export void updateParticleDensity(const ParticleStore& particleMap, std::vector<
 			const float weight = sx * ty;
 			cell.particleDensity += weight;
 			cell.particleMassDensity += weight * mass;
+			if (isWater)
+				cell.particleWaterDensity += weight;
 		}
 	};
 	for (int id = 0; id < static_cast<int>(particleMap.size()); ++id)
