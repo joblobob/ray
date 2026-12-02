@@ -31,10 +31,17 @@ import BaseStructures;
 
 namespace {
 constexpr bool performanceLoggingEnabled = false;
+constexpr int particleRasterScale = 2;
 
 struct FixedParticleType {
 	int count;
 	QColor color;
+};
+
+struct ParticleSpan {
+	int yOffset;
+	int xStart;
+	int xEnd;
 };
 
 constexpr std::size_t fixedParticleTypeCount = 4;
@@ -134,6 +141,13 @@ public:
 	explicit ParticleOverlayItem(const ParticleStore* particles, float* lastPaintMs) : m_particles(particles), m_lastPaintMs(lastPaintMs)
 	{
 		setZValue(1.0);
+		const auto& particleTypes = fixedParticleTypes();
+		m_particleColorGroups.reserve(constants::maxParticles);
+		for (std::size_t group = 0; group < particleTypes.size(); ++group) {
+			for (int i = 0; i < particleTypes[group].count; ++i)
+				m_particleColorGroups.push_back(static_cast<int>(group));
+		}
+		m_particleColorGroups.resize(constants::maxParticles, static_cast<int>(particleTypes.size()));
 	}
 
 	QRectF boundingRect() const override
@@ -141,7 +155,7 @@ public:
 		return { 0.0, 0.0, constants::maxwidth, constants::maxheight };
 	}
 
-	void paint(QPainter* painter, const QStyleOptionGraphicsItem*, QWidget* widget) override
+	void paint(QPainter* painter, const QStyleOptionGraphicsItem*, QWidget*) override
 	{
 		if (!constants::showParticles || m_particles == nullptr)
 			return;
@@ -150,60 +164,46 @@ public:
 		if (measurePaint)
 			paintTimer.start();
 
-		// Rasterize into a reusable transparent image. Building a large path of
-		// ellipses every frame is particularly expensive in the Wasm raster backend.
-		const QTransform sceneToViewport = painter->worldTransform();
-		const QPointF sceneOrigin = sceneToViewport.map(QPointF(0.0, 0.0));
-		const QPointF screenSpacing = sceneToViewport.map(QPointF(constants::particleDiameter, 0.0)) - sceneOrigin;
-		const qreal radius = std::hypot(screenSpacing.x(), screenSpacing.y()) * 0.5;
-		const qreal devicePixelRatio = widget != nullptr ? widget->devicePixelRatioF() : 1.0;
-		const QSize logicalSize = widget != nullptr ? widget->size() : QSize(painter->device()->width(), painter->device()->height());
-		const QSize pixelSize(std::max(1, static_cast<int>(std::ceil(logicalSize.width() * devicePixelRatio))),
-		    std::max(1, static_cast<int>(std::ceil(logicalSize.height() * devicePixelRatio))));
-		if (m_particleImage.size() != pixelSize)
-			m_particleImage = QImage(pixelSize, QImage::Format_ARGB32_Premultiplied);
-		m_particleImage.setDevicePixelRatio(devicePixelRatio);
+		const QSize imageSize(constants::maxwidth * particleRasterScale, constants::maxheight * particleRasterScale);
+		if (m_particleImage.size() != imageSize) {
+			m_particleImage = QImage(imageSize, QImage::Format_ARGB32_Premultiplied);
+			m_particleSpans.clear();
+			const int radius = static_cast<int>(std::ceil(constants::particleRadius * particleRasterScale));
+			const float scaledRadius = constants::particleRadius * particleRasterScale;
+			const float radiusSquared = scaledRadius * scaledRadius;
+			for (int y = -radius; y <= radius; ++y) {
+				const float remainingRadiusSquared = radiusSquared - static_cast<float>(y * y);
+				if (remainingRadiusSquared < 0.0f)
+					continue;
+				const int halfWidth = static_cast<int>(std::floor(std::sqrt(remainingRadiusSquared)));
+				m_particleSpans.push_back({ y, -halfWidth, halfWidth });
+			}
+		}
 		m_particleImage.fill(Qt::transparent);
-		const qreal pixelRadius = radius * devicePixelRatio;
-		const qreal radiusSquared = pixelRadius * pixelRadius;
 		const auto& particleTypes = fixedParticleTypes();
 
 		for (std::size_t particleIndex = 0; particleIndex < m_particles->size(); ++particleIndex) {
-			const int particleId = static_cast<int>(particleIndex);
-			const QPointF position = sceneToViewport.map(QPointF(m_particles->posX[particleIndex], m_particles->posY[particleIndex])) * devicePixelRatio;
-			int remainingTypeId = particleId;
-			std::size_t colorGroup = 0;
-			while (colorGroup < particleTypes.size() && remainingTypeId >= particleTypes[colorGroup].count) {
-				remainingTypeId -= particleTypes[colorGroup].count;
-				++colorGroup;
-			}
-			const QRgb color = colorGroup < particleTypes.size()
-			    ? particleTypes[colorGroup].color.rgba()
-			    : qRgba(qRound(std::clamp(m_particles->colorR[particleIndex], 0.0f, 1.0f) * 255.0f),
-				  qRound(std::clamp(m_particles->colorG[particleIndex], 0.0f, 1.0f) * 255.0f),
-				  qRound(std::clamp(m_particles->colorB[particleIndex], 0.0f, 1.0f) * 255.0f),
-				  255);
-
-			const int top = std::max(0, static_cast<int>(std::ceil(position.y() - pixelRadius - 0.5)));
-			const int bottom = std::min(pixelSize.height() - 1, static_cast<int>(std::floor(position.y() + pixelRadius - 0.5)));
-			for (int y = top; y <= bottom; ++y) {
-				const qreal dy = y + 0.5 - position.y();
-				const qreal remainingRadiusSquared = radiusSquared - dy * dy;
-				if (remainingRadiusSquared < 0.0)
+			const int colorGroup = m_particleColorGroups[particleIndex];
+			const QRgb color = colorGroup < static_cast<int>(particleTypes.size()) ? particleTypes[colorGroup].color.rgba() :
+													 qRgba(qRound(std::clamp(m_particles->colorR[particleIndex], 0.0f, 1.0f) * 255.0f),
+														 qRound(std::clamp(m_particles->colorG[particleIndex], 0.0f, 1.0f) * 255.0f),
+														 qRound(std::clamp(m_particles->colorB[particleIndex], 0.0f, 1.0f) * 255.0f),
+														 255);
+			const int centerX = qRound(m_particles->posX[particleIndex] * particleRasterScale);
+			const int centerY = qRound(m_particles->posY[particleIndex] * particleRasterScale);
+			for (const ParticleSpan& span : m_particleSpans) {
+				const int y = centerY + span.yOffset;
+				if (y < 0 || y >= imageSize.height())
 					continue;
-				const qreal halfWidth = std::sqrt(remainingRadiusSquared);
-				const int left = std::max(0, static_cast<int>(std::ceil(position.x() - halfWidth - 0.5)));
-				const int right = std::min(pixelSize.width() - 1, static_cast<int>(std::floor(position.x() + halfWidth - 0.5)));
+				const int left = std::max(0, centerX + span.xStart);
+				const int right = std::min(imageSize.width() - 1, centerX + span.xEnd);
 				if (left <= right) {
 					auto* row = reinterpret_cast<QRgb*>(m_particleImage.scanLine(y));
 					std::fill(row + left, row + right + 1, color);
 				}
 			}
 		}
-		painter->save();
-		painter->resetTransform();
-		painter->drawImage(QPointF(0.0, 0.0), m_particleImage);
-		painter->restore();
+		painter->drawImage(QRectF(0.0, 0.0, constants::maxwidth, constants::maxheight), m_particleImage);
 		qint64 paintNs = 0;
 		if (measurePaint) {
 			paintNs = paintTimer.nsecsElapsed();
@@ -225,6 +225,8 @@ private:
 	const ParticleStore* m_particles;
 	float* m_lastPaintMs;
 	QImage m_particleImage;
+	std::vector<int> m_particleColorGroups;
+	std::vector<ParticleSpan> m_particleSpans;
 	quint32 m_paintMeasureCounter = 0;
 };
 

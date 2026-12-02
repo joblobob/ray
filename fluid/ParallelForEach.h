@@ -32,9 +32,10 @@ void fluidParallelForEachIndex(const std::size_t count, Function function)
 
 	// Map blocks rather than individual indices. The inner loop gives the
 	// optimizer a contiguous range over the particle SoA arrays to vectorize.
-	constexpr std::size_t blockSize = 512;
+	constexpr std::size_t blockSize = 1024;
 	const std::size_t blockCount = (count + blockSize - 1) / blockSize;
-	std::vector<std::size_t> blocks(blockCount);
+	thread_local std::vector<std::size_t> blocks;
+	blocks.resize(blockCount);
 	std::iota(blocks.begin(), blocks.end(), std::size_t { 0 });
 	QtConcurrent::blockingMap(blocks.begin(), blocks.end(), [&](const std::size_t block) {
 		const std::size_t first = block * blockSize;

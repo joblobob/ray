@@ -3,7 +3,6 @@ module;
 #include <algorithm>
 #include <array>
 #include <vector>
-#include "ParallelForEach.h"
 
 export module ParticleIncompressibility;
 
@@ -85,11 +84,9 @@ export void solveIncompressibility(std::vector<Cell>& gridCells, const float par
 	}
 
 	for (int iter = 0; iter < numPressureIters; iter++) {
-		// Red/black Gauss-Seidel: cells of one color do not share face
-		// velocities, so parallelize each color. The barrier between colors
-		// preserves the pressure update dependency.
+		// Red/black cells are independent within each color; serial passes avoid dispatch overhead.
 		for (const auto& colorCells : checkerboardCells) {
-			fluidParallelForEach(colorCells.cbegin(), colorCells.cend(), [&](const PressureCell& pressureCell) {
+			std::for_each(colorCells.cbegin(), colorCells.cend(), [&](const PressureCell& pressureCell) {
 				Cell& cell = gridCells[pressureCell.index];
 				Cell& cellRight = gridCells[pressureCell.right];
 				Cell& cellTop = gridCells[pressureCell.top];

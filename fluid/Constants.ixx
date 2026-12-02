@@ -53,7 +53,7 @@ constexpr float particleDensityRatioForId(const int id)
 //setupScene
 
 constexpr float dt = 1.0f / 60.0f;
-constexpr int numPressureIters = 50;
+constexpr int numPressureIters = 100;
 
 
 constexpr bool paused        = false;
@@ -77,7 +77,7 @@ constexpr float particleSpacingX    = particleDiameter;
 constexpr float particleRowSpacing  = 1.7320508f * particleRadius;
 constexpr float particleStaggerX    = particleRadius;
 
-constexpr float relWaterHeight = 0.8f;
+constexpr float relWaterHeight = 0.6f;
 constexpr float relWaterWidth  = 0.6f;
 
 constexpr float particleStartX = cellHeight + particleRadius;
