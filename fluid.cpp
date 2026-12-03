@@ -232,6 +232,8 @@ fluid::fluid(QWidget* parent) :
     ui(new Ui::fluid), m_paused(true), m_impl(std::make_unique<Impl>()), m_pointsPixmap(constants::maxwidth, constants::maxheight), m_pixmapSceneItem(nullptr)
 {
 	ui->setupUi(this);
+	setMinimumSize(0, 0);
+	ui->gridLayout->setSizeConstraint(QLayout::SetNoConstraint);
 	resetPerformanceLog();
 
 	m_pointsPixmap.fill(Qt::black);

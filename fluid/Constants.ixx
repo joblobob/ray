@@ -77,7 +77,7 @@ constexpr float particleSpacingX    = particleDiameter;
 constexpr float particleRowSpacing  = 1.7320508f * particleRadius;
 constexpr float particleStaggerX    = particleRadius;
 
-constexpr float relWaterHeight = 0.8f;
+constexpr float relWaterHeight = 0.6f;
 constexpr float relWaterWidth  = 0.6f;
 
 constexpr float particleStartX = cellHeight + particleRadius;
